@@ -1,0 +1,51 @@
+# ---- Du lieu: chi giu cau truc thu muc (.gitkeep), khong commit du lieu ----
+data/**
+!data/**/
+!data/**/.gitkeep
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.zip
+*.parquet
+*.jsonl
+ket_qua/
+# Ngoai le: file mau gan nhan (chi co dong tieu de, khong co du lieu)
+!annotation/mau_file_gan_nhan.xlsx
+
+# ---- Ket qua chay: predictions, logs ----
+outputs/**
+!outputs/**/
+!outputs/**/.gitkeep
+
+# ---- Mo hinh / checkpoint ----
+checkpoints/
+checkpoint-*/
+*.bin
+*.safetensors
+*.pt
+*.ckpt
+
+# ---- Bi mat ----
+.env
+*.env
+kaggle.json
+
+# ---- Python / IDE ----
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# ---- Ngoai le: so do lay mau (khong co van ban binh luan) ----
+!configs/*.csv
+!data/sampling/sampling_log.csv
+!data/sampling/khung_theo_tang.csv
+!data/sampling/khung_manifest.json
+!data/sampling/kappa_vong*.csv
+!data/sampling/mau5000_dongbang.csv
