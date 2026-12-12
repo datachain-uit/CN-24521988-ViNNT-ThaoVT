@@ -1,0 +1,34 @@
+{
+  "version": "0.1 (05/12/2026)",
+  "time": "2026-12-05 14:56:09",
+  "seed": 42,
+  "args": {
+    "cmd": "khung",
+    "outdir": "data/sampling",
+    "ghi_chu": "",
+    "cap_game": 500,
+    "cap_event": 200,
+    "steam": "data/interim/steam_6cot.parquet",
+    "steam_n": "data/interim/steam_N_game.csv",
+    "gp": "data/interim/gp_6cot.parquet",
+    "gp_n": "data/interim/gp_N_game.csv",
+    "max_raw": 30000,
+    "seed": 42,
+    "jaccard": 0.8,
+    "khong_khu_gan_trung": false,
+    "event_app": "578080",
+    "event_id": "PUBG_2026_09",
+    "event_start": "2026-09-20",
+    "event_end": "2026-10-31",
+    "pool_co_dinh": null,
+    "ghi_de": false
+  },
+  "inputs": {
+    "data/interim/steam_6cot.parquet": "f4e70b3a837d13daf2fe5228389e76ad19019ce65e279da128dc5ab1b662f691",
+    "data/interim/steam_N_game.csv": "e90dd8f7287a27fbabacbd36dc7323bc24c4389403e22e97ffb345a4f022805e",
+    "data/interim/gp_6cot.parquet": "4d3ef5a1319eb101da716392dcc8c95d1e2d518ac7071a4ac67628cd337037c9",
+    "data/interim/gp_N_game.csv": "a1f35f317cb420a73dd36850706d35862ddd0138444d25273ecce124e59fc310"
+  },
+  "khung_sha256": "d3655f354b6887d97134ff56e6b90c3437fc62c7367d76eff427818a3d094ec2",
+  "n_khung": 15801
+}

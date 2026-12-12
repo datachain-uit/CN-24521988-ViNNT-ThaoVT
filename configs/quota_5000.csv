@@ -1,0 +1,16 @@
+stratum,n
+steam|neg|L1,53
+steam|neg|L2,210
+steam|neg|L3,262
+steam|pos|L1,97
+steam|pos|L2,390
+steam|pos|L3,488
+googleplay|neg|L1,122
+googleplay|neg|L2,490
+googleplay|neg|L3,613
+googleplay|mid|L1,53
+googleplay|mid|L2,210
+googleplay|mid|L3,262
+googleplay|pos|L1,175
+googleplay|pos|L2,700
+googleplay|pos|L3,875

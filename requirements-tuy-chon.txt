@@ -1,0 +1,12 @@
+# Gói tùy chọn, CHƯA ghim (chưa có pip freeze từ máy chạy thật). Chỉ cần khi:
+#   src/collect/check_pilot.py              -> requests, google-play-scraper
+#   stats_appendixC.py --tokenizer ...      -> transformers, sentencepiece, protobuf
+#   notebooks K1 chạy trên Kaggle/Colab dùng môi trường của Kaggle/Colab, không cài từ file này.
+# Sau khi chạy được trên máy: pip freeze | findstr /i "requests google-play-scraper transformers sentencepiece protobuf"
+# rồi thay các dòng dưới bằng bản ==x.y.z tương ứng.
+-r requirements.txt
+requests
+google-play-scraper
+transformers
+sentencepiece
+protobuf
