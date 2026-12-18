@@ -11,6 +11,9 @@ Sua theo Review 04 (30/11/2026), Phu luc A: 11 khia canh; kappa = NaN khi khong 
 trung binh kappa chi tren khia canh co >= MIN_POS luot gan o moi nguoi; them kappa gop,
 F1 giua 2 nguoi, ti le chi co GENERAL, thoi gian rong/100 binh luan.
 Chi so chinh cho phat hien khia canh: kappa gop va F1 giua 2 nguoi.
+
+Sua theo Review 06 (13/12/2026), Phu luc A.2: them CI 95% bootstrap theo binh luan
+(2000 lan, seed 42) cho kappa gop va kappa trung binh. Nguong 0,70 van xet tren gia tri diem.
 """
 import argparse, os, sys
 import numpy as np
@@ -87,6 +90,27 @@ def load(path):
     return df.set_index("id")
 
 
+def bootstrap_ci(A, B, n_boot=2000, seed=42):
+    """CI 95% bootstrap theo binh luan cho kappa gop, kappa trung binh (Review 06)."""
+    rng = np.random.default_rng(seed)
+    da = np.column_stack([(A[a] != "").astype(int).values for a in ASPECTS])
+    db = np.column_stack([(B[a] != "").astype(int).values for a in ASPECTS])
+    pooled, mean = [], []
+    for _ in range(n_boot):
+        i = rng.integers(0, len(da), len(da))   # lay mau lai theo binh luan
+        x, y = da[i], db[i]
+        pooled.append(cohen_kappa(x.ravel(), y.ravel()))
+        ks = [cohen_kappa(x[:, j], y[:, j]) for j in range(len(ASPECTS))
+              if x[:, j].sum() >= MIN_POS and y[:, j].sum() >= MIN_POS]
+        mean.append(np.nanmean(ks) if ks else np.nan)
+    out = {}
+    for ten, v in [("kappa_detect_pooled", pooled),
+                   ("kappa_detect_mean", mean)]:
+        lo, hi = np.nanpercentile(v, [2.5, 97.5])
+        out[f"{ten}_CI95_thap"], out[f"{ten}_CI95_cao"] = float(lo), float(hi)
+    return out
+
+
 def run(fa, fb, out):
     A, B = load(fa), load(fb)
     ids = A.index.intersection(B.index)
@@ -130,6 +154,7 @@ def run(fa, fb, out):
         "phut_rong_per_100_A": net_minutes_per_100(A),
         "phut_rong_per_100_B": net_minutes_per_100(B),
     }
+    summ.update(bootstrap_ci(A, B))   # Review 06, Phu luc A.2
     for c in ["off_topic", "conflict"]:
         for i in ids[(A[c] != B[c]).values]:
             dis.append(dict(id=i, aspect=c, A=A.at[i, c], B=B.at[i, c]))
