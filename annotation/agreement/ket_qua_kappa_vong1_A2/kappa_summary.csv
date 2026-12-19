@@ -1,0 +1,23 @@
+﻿,value
+n_items,100.0
+kappa_detect_mean (khia canh du du lieu),0.508
+so_khia_canh_du_du_lieu,6.0
+kappa_detect_pooled (moi o id x khia canh),0.5459
+F1_giua_2_nguoi (khia canh),0.5909
+F1_giua_2_nguoi (khia canh + cuc tinh),0.5091
+"kappa_polarity (gop, cap cung khia canh)",0.7523
+n_cap_polarity,65.0
+kappa_off_topic,0.2188
+kappa_conflict,-0.019
+conflict_rate_A,0.01
+conflict_rate_B,0.14
+off_topic_rate_A,0.05
+off_topic_rate_B,0.3
+chi_GENERAL_rate_A,0.3474
+chi_GENERAL_rate_B,0.2
+phut_rong_per_100_A,83.7581
+phut_rong_per_100_B,84.3663
+kappa_detect_pooled_CI95_thap,0.4554
+kappa_detect_pooled_CI95_cao,0.6351
+kappa_detect_mean_CI95_thap,0.4114
+kappa_detect_mean_CI95_cao,0.6436
