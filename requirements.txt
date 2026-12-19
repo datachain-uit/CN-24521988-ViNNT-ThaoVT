@@ -1,18 +1,7 @@
-# requirements.txt - vigame-absa (D6, 12/12/2026). Python 3.12.
-# Gói lõi cho src/preprocess, src/sampling, annotation. Cài: pip install -r requirements.txt
-#
-# Nguồn của từng phiên bản ghim:
-#   pandas, pyarrow : đọc từ metadata của data/sampling/khung.parquet tạo trên máy Vi ngày 05/12
-#                     (created_by "parquet-cpp-arrow 26.0.1", pandas_version 3.1.1). sha256 của
-#                     khung.parquet phụ thuộc hai bản này, nên phải giữ đúng để lệnh khung cho lại
-#                     đúng khung_sha256 trong khung_manifest.json.
-#   langdetect      : 1.0.9 là bản mới nhất trên PyPI (pip cài mặc định), đã kiểm chứng cho lại đúng
-#                     khung_sha256; bản trên máy Vi SUY RA, chưa đối chiếu. filter_lang.py đặt seed = 0.
-#   numpy           : 2.5.5 và 2.3.5 đều cho lại đúng khung_sha256 (Linux, Python 3.12, 12/12), nên
-#                     khung không nhạy với bản numpy trong khoảng này. Bản trên máy Vi CHƯA BIẾT:
-#                     thay bằng kết quả pip freeze.
-#   openpyxl        : chỉ dùng để ghi/đọc .xlsx, không ảnh hưởng khung. 3.1.5 là SUY RA (bản đã chạy
-#                     thử ở đây), chưa đối chiếu với máy Vi.
+# Sinh bằng scripts/ghim_requirements.py từ docs/moi_truong/pip_freeze_20261219.txt
+# (pip freeze trên máy đã chạy lay_mau.py kiem-tra; Python 3.12.10, Windows).
+# Phiên bản lấy nguyên từ file freeze, không suy ra. pandas/pyarrow quyết định sha256 của khung.parquet.
+# Gói lõi: src/preprocess, src/sampling, annotation. Cài: pip install -r requirements.txt
 pandas==3.1.1
 pyarrow==26.0.1
 numpy==2.5.4

@@ -32,12 +32,14 @@ Cách dùng (từ thư mục gốc repo):
          --gp data/interim/gp_6cot.parquet --gp-n data/interim/gp_N_game.csv --outdir data/sampling
   python src/sampling/lay_mau.py kappa --vong 1 --outdir data/sampling
   python src/sampling/lay_mau.py chinh --quota configs/quota_5000.csv --outdir data/sampling
-  python src/sampling/lay_mau.py kiem-tra --outdir data/sampling   (lập lại khung vào thư mục tạm, so với manifest)
+  python src/sampling/lay_mau.py kiem-tra --outdir data/sampling   (lập lại khung, các vòng κ và mẫu chính vào
+         thư mục tạm, so với manifest và các file đã commit; thêm --dung-khung-co-san để bỏ bước lập lại khung)
 Thêm --ghi-chu "..." vào bất kỳ lệnh nào để ghi lý do điều chỉnh (ví dụ đổi tỷ trọng Steam) vào sampling_log.
 """
 import argparse
 import hashlib
 import json
+import re
 import sys
 import zlib
 from datetime import datetime, timezone
@@ -60,7 +62,7 @@ sys.path.insert(0, str(PREPROCESS))
 import filter_lang  # noqa: E402  (classify, KEEP_LABELS)
 import stats_appendixC  # noqa: E402  (near_duplicates)
 
-VERSION = "0.2 (12/12/2026)"
+VERSION = "0.3 (19/12/2026)"
 COLS6 = ["review_id", "app_id", "content", "score", "created_at", "app_version"]
 LENGTHS = ["L1", "L2", "L3"]
 # Thứ tự dồn phần thiếu sang độ dài liền kề (Phụ lục C); ưu tiên bình luận dài hơn
@@ -518,9 +520,35 @@ def cmd_chinh(a):
 
 
 # ---------------------------------------------------------------------------
-# 4) KIỂM TRA: lập lại khung vào thư mục tạm và so với khung_manifest.json (không ghi gì vào --outdir)
+# 4) KIỂM TRA: lập lại khung, các vòng κ và mẫu chính vào thư mục tạm rồi so (không ghi gì vào --outdir)
+#    Review 06 (V45, Phụ lục A.3): ngoài khung, rút lại kappa_vong* và mẫu chính theo đúng thứ tự trong
+#    sampling_log.csv, so danh sách review_id; so sha256 mau5000_dongbang.csv với dòng nhật ký mới nhất.
 # ---------------------------------------------------------------------------
+def thu_tu_rut(out):
+    """Các lần rút (kappa_vongK, chinh) theo thứ tự lần đầu xuất hiện trong sampling_log.csv, kèm cỡ vòng κ."""
+    log = pd.read_csv(out / "sampling_log.csv", dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    thu_tu, co = [], {}
+    for _, r in log.iterrows():
+        lenh = r["lenh"]
+        if (lenh == "chinh" or re.fullmatch(r"kappa_vong\d+", lenh)) and lenh not in thu_tu:
+            thu_tu.append(lenh)
+        m = re.match(r"(\d+) Steam \+ (\d+) Google Play", r["ghi_chu"])
+        if r["buoc"] == f"{lenh}_tong" and m:
+            co[lenh] = (int(m.group(1)), int(m.group(2)))
+    return thu_tu, co
+
+
+def sha_nhat_ky_moi_nhat(out, ten="mau5000_dongbang.csv"):
+    """sha256 của file `ten` ở dòng nhật ký mới nhất có ghi 'sha256 <ten> = ...'."""
+    log = pd.read_csv(out / "sampling_log.csv", dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    hs = [m.group(1) for g in log["ghi_chu"] for m in [re.search(rf"sha256 {re.escape(ten)} = ([0-9a-f]{{64}})", g)] if m]
+    return hs[-1] if hs else None
+
+
 def cmd_kiem_tra(a):
+    import contextlib
+    import io
+    import shutil
     import tempfile
     out = Path(a.outdir)
     mp = out / "khung_manifest.json"
@@ -537,37 +565,93 @@ def cmd_kiem_tra(a):
     print("Môi trường hiện tại:", moi_truong())
     if man.get("moi_truong"):
         print("Môi trường lúc lập khung:", man["moi_truong"])
-    print("\n1) Đầu vào so với manifest")
-    for p, h in man["inputs"].items():
-        if not Path(p).exists():
-            bao(p, False, "không tìm thấy file (đặt dữ liệu vào đúng đường dẫn này)")
-        else:
-            bao(p, sha256(p) == h)
-    if not ok:
-        sys.exit("\nĐầu vào khác manifest: dừng, không lập lại khung.")
 
     with tempfile.TemporaryDirectory() as tmp:
-        args = argparse.Namespace(**{**man["args"], "outdir": tmp, "ghi_de": False, "ghi_chu": ""})
-        print(f"\n2) Lập lại khung vào thư mục tạm {tmp} (vài phút: lọc ngôn ngữ + khử gần trùng)")
-        cmd_khung(args)
-        man2 = json.loads((Path(tmp) / "khung_manifest.json").read_text(encoding="utf-8"))
-        new = pd.read_parquet(Path(tmp) / "khung.parquet")
-        tang2 = pd.read_csv(Path(tmp) / "khung_theo_tang.csv", encoding="utf-8-sig")
+        tmp = Path(tmp)
+        if a.dung_khung_co_san:
+            print("\n1-2) Bỏ qua lập lại khung (--dung-khung-co-san): dùng khung.parquet hiện có")
+            if not (out / "khung.parquet").exists():
+                sys.exit(f"Chưa có {out / 'khung.parquet'}.")
+            bao("khung.parquet hiện có so với khung_sha256", sha256(out / "khung.parquet") == man["khung_sha256"])
+            if not ok:
+                sys.exit("\nkhung.parquet khác manifest: dừng.")
+            shutil.copy2(out / "khung.parquet", tmp / "khung.parquet")
+            shutil.copy2(mp, tmp / "khung_manifest.json")
+        else:
+            print("\n1) Đầu vào so với manifest")
+            for p, h in man["inputs"].items():
+                if not Path(p).exists():
+                    bao(p, False, "không tìm thấy file (đặt dữ liệu vào đúng đường dẫn này)")
+                else:
+                    bao(p, sha256(p) == h)
+            if not ok:
+                sys.exit("\nĐầu vào khác manifest: dừng, không lập lại khung.")
+            args = argparse.Namespace(**{**man["args"], "outdir": str(tmp), "ghi_de": False, "ghi_chu": ""})
+            print(f"\n2) Lập lại khung vào thư mục tạm {tmp} (vài phút: lọc ngôn ngữ + khử gần trùng)")
+            cmd_khung(args)
+            man2 = json.loads((tmp / "khung_manifest.json").read_text(encoding="utf-8"))
+            new = pd.read_parquet(tmp / "khung.parquet")
+            tang2 = pd.read_csv(tmp / "khung_theo_tang.csv", encoding="utf-8-sig")
 
-    print("\n3) So sánh")
-    bao("n_khung", man2["n_khung"] == man["n_khung"], f"{man2['n_khung']} / manifest {man['n_khung']}")
-    bao("khung_sha256 (byte của file)", man2["khung_sha256"] == man["khung_sha256"],
-        "" if man2["khung_sha256"] == man["khung_sha256"] else
-        "khác byte: thường do khác phiên bản pandas/pyarrow, xem dòng nội dung bên dưới")
-    if man.get("khung_noi_dung_sha256"):
-        bao("khung_noi_dung_sha256", man2["khung_noi_dung_sha256"] == man["khung_noi_dung_sha256"])
-    if (out / "khung.parquet").exists():
-        old = pd.read_parquet(out / "khung.parquet")
-        bao("nội dung khung.parquet hiện có", noi_dung_sha256(old) == noi_dung_sha256(new))
-    if (out / "khung_theo_tang.csv").exists():
-        tang = pd.read_csv(out / "khung_theo_tang.csv", encoding="utf-8-sig")
-        bao("khung_theo_tang.csv", tang.equals(tang2))
-    print("\nKẾT QUẢ:", "khung lập lại KHỚP manifest" if ok else "CÓ LỆCH, xem các dòng [LỆCH]")
+            print("\n3) So sánh khung")
+            bao("n_khung", man2["n_khung"] == man["n_khung"], f"{man2['n_khung']} / manifest {man['n_khung']}")
+            bao("khung_sha256 (byte của file)", man2["khung_sha256"] == man["khung_sha256"],
+                "" if man2["khung_sha256"] == man["khung_sha256"] else
+                "khác byte: thường do khác phiên bản pandas/pyarrow, xem dòng nội dung bên dưới")
+            if man.get("khung_noi_dung_sha256"):
+                bao("khung_noi_dung_sha256", man2["khung_noi_dung_sha256"] == man["khung_noi_dung_sha256"])
+            if (out / "khung.parquet").exists():
+                old = pd.read_parquet(out / "khung.parquet")
+                bao("nội dung khung.parquet hiện có", noi_dung_sha256(old) == noi_dung_sha256(new))
+            if (out / "khung_theo_tang.csv").exists():
+                tang = pd.read_csv(out / "khung_theo_tang.csv", encoding="utf-8-sig")
+                bao("khung_theo_tang.csv", tang.equals(tang2))
+            if man2["khung_sha256"] != man["khung_sha256"]:
+                # khác byte nhưng cùng nội dung: cho các lần rút sau dùng khung lập lại với sha mới
+                man_tmp = {**man, "khung_sha256": man2["khung_sha256"]}
+                (tmp / "khung_manifest.json").write_text(json.dumps(man_tmp, ensure_ascii=False, indent=2,
+                                                                   default=str), encoding="utf-8")
+
+        print("\n4) Rút lại các vòng κ và mẫu chính theo thứ tự trong sampling_log.csv")
+        thu_tu, co = thu_tu_rut(out)
+        file_cua = {l: ("mau5000_dongbang.csv" if l == "chinh" else f"{l}.csv") for l in thu_tu}
+        for lenh in thu_tu:
+            goc = out / file_cua[lenh]
+            if not goc.exists():
+                print(f"  (bỏ qua {lenh}: không có {goc.name})")
+                continue
+            if lenh == "chinh":
+                args = argparse.Namespace(outdir=str(tmp), quota=a.quota, ghi_de=False, ghi_chu="",
+                                          cap_game=a.cap_game, cap_event=a.cap_event)
+                f = cmd_chinh
+            else:
+                n_st, n_gp = co.get(lenh, (50, 50))
+                args = argparse.Namespace(outdir=str(tmp), vong=int(lenh[len("kappa_vong"):]), n_steam=n_st,
+                                          n_gp=n_gp, quota=a.quota, ghi_chu="",
+                                          cap_game=a.cap_game, cap_event=a.cap_event)
+                f = cmd_kappa
+            with contextlib.redirect_stdout(io.StringIO()):
+                f(args)
+            A = pd.read_csv(goc, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+            B = pd.read_csv(tmp / file_cua[lenh], dtype=str, keep_default_na=False, encoding="utf-8-sig")
+            cung = set(A.review_id) == set(B.review_id)
+            chi_tiet = f"{len(B)} dòng / file đã commit {len(A)}"
+            if not cung:
+                chi_tiet += (f"; {len(set(A.review_id) - set(B.review_id))} id chỉ có trong file đã commit, "
+                             f"{len(set(B.review_id) - set(A.review_id))} id chỉ có trong bản rút lại")
+            bao(f"{goc.name}: tập review_id", cung, chi_tiet)
+            if cung:
+                bao(f"{goc.name}: cặp id - review_id",
+                    dict(zip(A.id, A.review_id)) == dict(zip(B.id, B.review_id)))
+
+    print("\n5) sha256 file mẫu chính so với dòng nhật ký mới nhất")
+    p = out / "mau5000_dongbang.csv"
+    h_log = sha_nhat_ky_moi_nhat(out)
+    if p.exists() and h_log:
+        h = sha256(p)
+        bao("mau5000_dongbang.csv", h == h_log, f"file {h[:12]}… / nhật ký {h_log[:12]}…" + (
+            "" if h == h_log else ". Nếu chỉ khác ký tự xuống dòng: kiểm .gitattributes (git check-attr -a)"))
+    print("\nKẾT QUẢ:", "KHỚP: khung, các vòng κ và mẫu chính lập lại đúng" if ok else "CÓ LỆCH, xem các dòng [LỆCH]")
     sys.exit(0 if ok else 1)
 
 
@@ -605,8 +689,10 @@ def main():
     c.add_argument("--ghi-de", action="store_true")
 
     t = sub.add_parser("kiem-tra", parents=[common],
-                       help="Lập lại khung vào thư mục tạm theo khung_manifest.json và so sánh (không ghi gì)")
-    del t
+                       help="Lập lại khung, các vòng κ, mẫu chính vào thư mục tạm và so sánh (không ghi gì)")
+    t.add_argument("--quota", default="configs/quota_5000.csv")
+    t.add_argument("--dung-khung-co-san", action="store_true",
+                   help="Bỏ bước lập lại khung (vài phút), dùng khung.parquet hiện có nếu trùng khung_sha256")
 
     a = ap.parse_args()
     if Path.cwd().resolve() != ROOT:

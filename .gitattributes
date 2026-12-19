@@ -1,0 +1,5 @@
+# .gitattributes (goc repo, Review 06 V45): git khong doi ky tu xuong dong cua cac file nay,
+# de sha256 tren clone moi trung sha256 ghi trong data/sampling/sampling_log.csv.
+data/sampling/*.csv   -text
+data/sampling/*.json  -text
+configs/*.csv         -text

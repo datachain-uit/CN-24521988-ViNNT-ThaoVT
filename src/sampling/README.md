@@ -14,15 +14,34 @@ python src/sampling/lay_mau.py kappa --vong 1 --outdir data/sampling
 python src/sampling/lay_mau.py chinh --quota configs/quota_5000.csv --outdir data/sampling
 ```
 
-## Kiểm chứng khung trên một bản clone mới
+## Kiểm chứng trên một bản clone mới (khung, các vòng κ, mẫu chính)
 
 ```bash
 pip install -r requirements.txt          # pandas/pyarrow đúng bản ghim
 # chép steam_6cot.parquet, gp_6cot.parquet, steam_N_game.csv, gp_N_game.csv vào data/interim/
 python src/sampling/lay_mau.py kiem-tra --outdir data/sampling
+# nhanh (không lập lại khung, dùng khung.parquet có sẵn nếu trùng khung_sha256), khoảng 2 giây:
+python src/sampling/lay_mau.py kiem-tra --outdir data/sampling --dung-khung-co-san
 ```
 
-Lệnh `kiem-tra` đọc `khung_manifest.json` (đã commit), so sha256 của 4 file đầu vào, lập lại khung **vào một thư mục tạm** bằng đúng tham số trong manifest (không ghi gì vào `data/sampling`, không thêm dòng vào `sampling_log.csv`), rồi so `n_khung`, `khung_sha256`, nội dung `khung.parquet` (nếu có) và `khung_theo_tang.csv`. Mã thoát 0 khi khớp hết. Mất khoảng 5–6 phút (lọc ngôn ngữ 539.154 dòng và khử gần trùng).
+Lệnh `kiem-tra` không ghi gì vào `data/sampling` và không thêm dòng vào `sampling_log.csv`. Mã thoát 0 khi khớp hết.
+
+1. So sha256 của 4 file đầu vào với `khung_manifest.json`.
+2. Lập lại khung **vào một thư mục tạm** bằng đúng tham số trong manifest (khoảng 5–6 phút: lọc ngôn ngữ 539.154 dòng và khử gần trùng).
+3. So `n_khung`, `khung_sha256`, nội dung `khung.parquet` (nếu có) và `khung_theo_tang.csv`.
+4. Từ bản 0.3 (Review 06, V45): rút lại các vòng κ và mẫu chính trong thư mục tạm **theo đúng thứ tự trong `sampling_log.csv`** (hiện là kappa_vong1 → chinh → kappa_vong2), rồi so tập `review_id` và cặp `id`–`review_id` với `kappa_vong*.csv` và `mau5000_dongbang.csv` đã commit.
+5. So sha256 của `mau5000_dongbang.csv` với dòng nhật ký **mới nhất** có ghi `sha256 mau5000_dongbang.csv = ...`.
+
+### Giữ nguyên byte của file nhật ký (`.gitattributes`)
+
+`.gitattributes` ở gốc repo đặt `-text` cho `data/sampling/*.csv`, `data/sampling/*.json`, `configs/*.csv`: git lưu và checkout đúng byte, không đổi CRLF ↔ LF (commit 071eb03 từng đổi `mau5000_dongbang.csv` sang LF làm sha256 lệch nhật ký). Kiểm tra trên clone mới:
+
+```bash
+git check-attr -a data/sampling/mau5000_dongbang.csv     # phải có "text: unset"
+certutil -hashfile data\sampling\mau5000_dongbang.csv SHA256   # Windows; Linux: sha256sum
+```
+
+sha256 phải trùng dòng nhật ký mới nhất (`d270ce2d…`).
 
 `khung_sha256` là sha256 của file parquet nên phụ thuộc phiên bản pandas và pyarrow (ghi trong metadata của file). Từ bản 0.2, manifest mới ghi thêm `moi_truong` (phiên bản Python và thư viện) và `khung_noi_dung_sha256` (sha256 theo nội dung, không phụ thuộc phiên bản thư viện). Manifest ngày 05/12 không có hai trường này và không bị sửa.
 

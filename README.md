@@ -11,6 +11,7 @@ Mọi đường dẫn trong repo đều tính từ thư mục gốc. Code chỉ 
 ```
 vigame-absa/
 ├── .gitignore
+├── .gitattributes             # giữ nguyên byte (CRLF) của file nhật ký lấy mẫu
 ├── requirements.txt           # gói lõi, ghim phiên bản
 ├── requirements-tuy-chon.txt  # crawl, tokenizer (chưa ghim)
 ├── configs/        quota_5000.csv (quota 15 tầng, Phụ lục C)
@@ -26,7 +27,7 @@ vigame-absa/
 │   ├── sampling/   lay_mau.py, README.md
 │   ├── models/
 │   └── eval/
-├── scripts/        run_all.bat (lọc ngôn ngữ + bảng Phụ lục C, Windows)
+├── scripts/        run_all.bat (lọc ngôn ngữ + bảng Phụ lục C, Windows), ghim_requirements.py
 ├── outputs/        predictions/, logs/ (không commit)
 ├── notebooks/      K1, colab/
 └── docs/           proposal/, weekly_reports/
@@ -47,6 +48,8 @@ vigame-absa/
 | `annotation/mau_file_gan_nhan.xlsx` | File mẫu gán nhãn (chỉ dòng tiêu đề) |
 | `annotation/agreement/**/kappa_summary.csv`, `kappa_per_aspect.csv` | Kết quả κ theo vòng. `disagreements.csv` có văn bản nên không commit |
 
+`.gitattributes` đặt `-text` cho `data/sampling/*.csv`, `data/sampling/*.json`, `configs/*.csv` để git không đổi ký tự xuống dòng, nhờ đó sha256 của file trên clone mới trùng sha256 ghi trong `sampling_log.csv`.
+
 Không commit: `khung.parquet`, `*_noi_bo.parquet`, `vongK_nguoiX_*.xlsx`, mọi file trong `data/raw`, `data/interim`, `data/processed`, `outputs/`.
 
 ## Cài đặt
@@ -61,7 +64,12 @@ pip install -r requirements.txt
 pip install -r requirements-tuy-chon.txt
 ```
 
-`requirements.txt` ghi rõ phiên bản nào đã kiểm chứng, phiên bản nào mới suy ra. `pandas` và `pyarrow` phải đúng bản ghim thì `khung.parquet` mới trùng sha256 với manifest.
+`requirements.txt` và `requirements-tuy-chon.txt` sinh từ `pip freeze` trên máy đã chạy `lay_mau.py kiem-tra` (file freeze đầy đủ commit trong `docs/moi_truong/`). `pandas` và `pyarrow` phải đúng bản ghim thì `khung.parquet` mới trùng sha256 với manifest. Sinh lại khi đổi môi trường:
+
+```bash
+python -m pip freeze > docs/moi_truong/pip_freeze_YYYYMMDD.txt
+python scripts/ghim_requirements.py docs/moi_truong/pip_freeze_YYYYMMDD.txt
+```
 
 ## Chạy
 
@@ -80,8 +88,9 @@ python src/sampling/lay_mau.py khung \
 python src/sampling/lay_mau.py kappa --vong 1 --outdir data/sampling
 python src/sampling/lay_mau.py chinh --quota configs/quota_5000.csv --outdir data/sampling
 
-# Kiểm chứng khung (clone mới + dữ liệu data/interim): lập lại vào thư mục tạm, so với khung_manifest.json
+# Kiểm chứng (clone mới + dữ liệu data/interim): lập lại khung, các vòng κ, mẫu chính vào thư mục tạm và so
 python src/sampling/lay_mau.py kiem-tra --outdir data/sampling
+python src/sampling/lay_mau.py kiem-tra --outdir data/sampling --dung-khung-co-san   # nhanh, bỏ lập lại khung
 
 # 3) Kiểm tra file gán nhãn và tính κ
 python annotation/validate_annotation.py data/sampling/vong1_nguoiA_YYYYMMDD.xlsx data/sampling/vong1_nguoiB_YYYYMMDD.xlsx
@@ -98,4 +107,3 @@ python annotation/kappa.py --simulate --out outputs/logs/kappa_thu    # chạy t
 - [ ] Script crawl Steam + `to_schema.py` → `src/collect/steam/`
 - [ ] Script crawl Google Play (Thảo) → `src/collect/googleplay/`
 - [ ] Hướng dẫn gán nhãn dạng `annotation/guideline_v*.md` (hiện là .docx, ngoài repo)
-- [ ] Ghim `requirements-tuy-chon.txt` theo `pip freeze` trên máy chạy thật
